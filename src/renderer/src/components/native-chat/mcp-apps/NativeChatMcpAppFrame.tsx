@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject
+} from 'react'
 import { Button } from '@/components/ui/button'
+import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
 import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
@@ -56,6 +65,7 @@ export function NativeChatMcpAppFrame({
   onReopen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const confirmDialog = useContext(ConfirmationDialogContext)
   const theme = useNativeChatVisualTheme(themeScope)
   const dragPassthrough = useWebviewDragPassthroughActive()
   const boxRef = useRef<HTMLDivElement | null>(null)
@@ -64,10 +74,10 @@ export function NativeChatMcpAppFrame({
   const [height, setHeight] = useState(MCP_APP_RESERVED_HEIGHT)
   const [stopped, setStopped] = useState<Stopped | null>(null)
   // The host reads these live, so the app's session survives theme and size changes.
-  const live = useRef({ theme, width, row, snapshot, appVersion, onRetired })
+  const live = useRef({ theme, width, row, app, snapshot, appVersion, confirmDialog, t, onRetired })
   useLayoutEffect(() => {
-    live.current = { theme, width, row, snapshot, appVersion, onRetired }
-  }, [appVersion, onRetired, row, snapshot, theme, width])
+    live.current = { theme, width, row, app, snapshot, appVersion, confirmDialog, t, onRetired }
+  }, [app, appVersion, confirmDialog, onRetired, row, snapshot, t, theme, width])
 
   // The document stays until the app has wrapped up, which the host bounds with a timeout.
   useEffect(() => {
@@ -138,12 +148,37 @@ export function NativeChatMcpAppFrame({
           setStopped(reason)
         }
       )
+      // A prompt still showing when the frame goes is withdrawn.
+      const prompts = new AbortController()
+      const confirmTool = async (tool: string, args: Record<string, unknown>): Promise<boolean> => {
+        const { confirmDialog, t } = live.current
+        return confirmDialog
+          ? confirmDialog({
+              title: t(
+                'components.native-chat.mcpApp.confirmTitle',
+                'Let the {{server}} app run {{tool}}?',
+                { server: live.current.app.server, tool }
+              ),
+              subtitle: t(
+                'components.native-chat.mcpApp.confirmSubtitle',
+                "Your agent doesn't ask before running tools an app calls."
+              ),
+              // Every argument the call sends stays readable, a long one scrolling in place.
+              description: JSON.stringify(args, null, 2),
+              descriptionClassName:
+                'max-h-48 overflow-y-auto whitespace-pre-wrap break-all font-mono text-xs',
+              confirmLabel: t('components.native-chat.mcpApp.confirmRun', 'Run'),
+              signal: prompts.signal
+            })
+          : false
+      }
       const host = createMcpAppHost({
         appVersion,
         csp: snapshot.csp,
         post: link.post,
         hostContext,
-        callTool: (name, args) => callMcpAppTool(row, name, args),
+        callTool: (name, args) =>
+          callMcpAppTool(row, name, args, (tool) => confirmTool(tool, args)),
         readResource: (uri) => readMcpAppResource(row, uri),
         openLink: async (url) => {
           // A click in the app, not a page that opens links as it loads.
@@ -165,6 +200,7 @@ export function NativeChatMcpAppFrame({
       hostRef.current = host
       host.setToolCall({ input: snapshot.input, result: snapshot.result })
       return () => {
+        prompts.abort()
         hostRef.current = null
         void host.teardown()
         host.dispose()
