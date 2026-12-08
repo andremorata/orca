@@ -1,3 +1,5 @@
+import { withClaudeMcpAppContext } from '../mcp-apps/claude-mcp-apps'
+import { takeMcpAppModelContext } from '../../../native-chat/mcp-apps/mcp-app-model-context'
 import { randomUUID } from 'node:crypto'
 import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { claudePromptUuidForSubmission } from '../lifecycle/claude-structured-session-id'
@@ -163,6 +165,10 @@ export async function dispatchClaudeTurn(
   }
   // Classify the mapped trailing prompt so command detection matches what Claude receives.
   const acceptsResult = claudeDispatchInvokesSlashCommand(content)
+  // A command keeps its own words; the apps' context waits for the next prompt.
+  content = acceptsResult
+    ? content
+    : withClaudeMcpAppContext(content, takeMcpAppModelContext(input.sessionId))
   const sentUuid =
     input.sentUuid ??
     (input.sessionId && input.clientMessageId
