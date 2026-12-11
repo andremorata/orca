@@ -57,19 +57,22 @@ function buildWslLauncherEnv(explicitEnv: NodeJS.ProcessEnv | undefined): NodeJS
  *  lookup options in step with spawnWindowsAgent and spawnSupervisedAgent; Windows also accepts
  *  Store aliases, which process-host's PATH walk launches when the sync resolver misses. */
 export async function findSourceControlAgentBinary(
-  input: Pick<SourceControlAgentSpawnInput, 'binary' | 'cwd' | 'env' | 'useCwdForNative'>
+  input: Pick<SourceControlAgentSpawnInput, 'binary' | 'cwd' | 'env' | 'useCwdForNative'> & {
+    signal?: AbortSignal
+  }
 ): Promise<string | null> {
   const env = input.env ?? processEnvWithoutAgentSession()
   const found = await resolveGuestNativeProgramAsync(
     input.binary,
     process.platform === 'win32'
-      ? { pathEnv: env.PATH ?? env.Path ?? null }
+      ? { pathEnv: env.PATH ?? env.Path ?? null, signal: input.signal }
       : {
           pathEnv: pathEnvRelativeTo(
             env.PATH,
             (input.useCwdForNative ? input.cwd : undefined) ?? process.cwd()
           ),
-          homePath: env.HOME
+          homePath: env.HOME,
+          signal: input.signal
         }
   )
   return found !== null && isAbsolute(found) ? found : null

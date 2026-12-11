@@ -205,8 +205,12 @@ export async function runAvatarImageAgent(input: {
       }
     }
     const launch = { cwd, env, useCwdForNative: true }
-    const binary = await findSourceControlAgentBinary({ ...launch, binary: AGENT_BINARIES[agent] })
-    // An abort while the folder or snapshot was made has no listener to hear it.
+    const binary = await findSourceControlAgentBinary({
+      ...launch,
+      binary: AGENT_BINARIES[agent],
+      signal
+    }).catch((error: unknown) => (signal.aborted ? null : Promise.reject(error)))
+    // An abort before the spawn has no listener to hear it.
     if (signal.aborted) {
       return { ok: false, error: 'canceled' }
     }
