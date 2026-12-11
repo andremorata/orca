@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ProcessHost from '@orca/process-host'
 import { appImageAwareRelaunch } from './appimage-aware-relaunch'
 
-const { relaunch, spawned } = vi.hoisted(() => ({
-  relaunch: vi.fn(),
-  spawned: [] as ChildProcess[]
-}))
+const { relaunch, spawned } = vi.hoisted(() => {
+  const children: ChildProcess[] = []
+  return { relaunch: vi.fn(), spawned: children }
+})
 
 vi.mock('electron', () => ({ app: { relaunch } }))
 vi.mock('@orca/process-host', async (importActual) => {
