@@ -544,6 +544,35 @@
     },
     "annotateTray": {
       "elementCount": "{{count}} éléments"
+    },
+    "cookieRefresh": {
+      "errors": {
+        "serverCantRefresh": "Mettez à jour Orca sur ce serveur pour actualiser les cookies importés."
+      },
+      "actionShort": "Actualiser",
+      "menuItem": "Actualiser depuis {{source}}",
+      "rowAllSites": "tous les sites",
+      "rowSiteCount_one": "{{count}} site",
+      "rowSiteCount_many": "{{count}} sites",
+      "rowSiteCount_other": "{{count}} sites",
+      "justNow": "à l'instant",
+      "rowRefreshed": "actualisé {{time}}",
+      "rowImported": "importé {{time}}",
+      "rowSummary": "{{source}} · {{scope}} · {{when}}",
+      "toast": {
+        "refreshed_one": "{{count}} site actualisé depuis {{source}}",
+        "refreshed_many": "{{count}} sites actualisés depuis {{source}}",
+        "refreshed_other": "{{count}} sites actualisés depuis {{source}}",
+        "keptChanged_one": "{{count}} site modifié dans Orca conservé : {{sites}}",
+        "keptChanged_many": "{{count}} sites modifiés dans Orca conservés : {{sites}}",
+        "keptChanged_other": "{{count}} sites modifiés dans Orca conservés : {{sites}}",
+        "moreSites": "{{sites}} et {{count}} autres",
+        "refreshTheseToo": "Actualiser ceux-ci aussi",
+        "upToDate": "Déjà à jour",
+        "sourceMissingTitle": "{{source}} est introuvable",
+        "sourceMissingDescription": "Choisissez la source d'actualisation.",
+        "chooseSource": "Choisir la source…"
+      }
     }
   },
   "githubChecks": {

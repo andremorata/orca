@@ -26313,6 +26313,35 @@
     },
     "annotateTray": {
       "elementCount": "{{count}} elementos"
+    },
+    "cookieRefresh": {
+      "errors": {
+        "serverCantRefresh": "Actualiza Orca en este servidor para actualizar las cookies importadas."
+      },
+      "actionShort": "Actualizar",
+      "menuItem": "Actualizar desde {{source}}",
+      "rowAllSites": "todos los sitios",
+      "rowSiteCount_one": "{{count}} sitio",
+      "rowSiteCount_many": "{{count}} sitios",
+      "rowSiteCount_other": "{{count}} sitios",
+      "justNow": "ahora mismo",
+      "rowRefreshed": "actualizado {{time}}",
+      "rowImported": "importado {{time}}",
+      "rowSummary": "{{source}} · {{scope}} · {{when}}",
+      "toast": {
+        "refreshed_one": "Se actualizó {{count}} sitio desde {{source}}",
+        "refreshed_many": "Se actualizaron {{count}} sitios desde {{source}}",
+        "refreshed_other": "Se actualizaron {{count}} sitios desde {{source}}",
+        "keptChanged_one": "Se mantuvo {{count}} sitio modificado en Orca: {{sites}}",
+        "keptChanged_many": "Se mantuvieron {{count}} sitios modificados en Orca: {{sites}}",
+        "keptChanged_other": "Se mantuvieron {{count}} sitios modificados en Orca: {{sites}}",
+        "moreSites": "{{sites}} y {{count}} más",
+        "refreshTheseToo": "Actualizar estos también",
+        "upToDate": "Ya está actualizado",
+        "sourceMissingTitle": "No se encontró {{source}}",
+        "sourceMissingDescription": "Elige desde dónde actualizar.",
+        "chooseSource": "Elegir fuente…"
+      }
     }
   },
   "runtimeRpc": {
