@@ -1,14 +1,6 @@
 import { once } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -69,6 +61,7 @@ const keepsElectronRelaunch: [
   NodeJS.ProcessEnv,
   Electron.RelaunchOptions?
 ][] = [
+  ['an extract-and-run copy', 'linux', '/tmp/appimage_extracted_abc/orca-ide', {}],
   ['a deb install', 'linux', '/opt/Orca/orca-ide', {}],
   ['a mount without APPIMAGE', 'linux', `${MOUNT}/orca-ide`, { APPIMAGE: '' }],
   ['a caller execPath', 'linux', `${MOUNT}/orca-ide`, {}, { execPath: '/opt/Orca/orca-ide' }],
@@ -88,65 +81,38 @@ it.each(keepsElectronRelaunch)(
 )
 
 // The helper's POSIX shell only ever runs on Linux.
-describe.skipIf(process.platform === 'win32')('AppImage file relaunch', () => {
-  let output = ''
-
-  async function startRelaunch(env: NodeJS.ProcessEnv, execPath: string): Promise<ChildProcess> {
+describe.skipIf(process.platform === 'win32')('FUSE-mounted AppImage', () => {
+  it('runs the AppImage file with the original args and a clean env only after this process exits', async () => {
     const appImage = join(scratch, 'orca.AppImage')
-    output = join(scratch, 'relaunched')
+    const output = join(scratch, 'relaunched')
     writeFileSync(
       appImage,
       `#!/bin/sh\n{ printf '%s\\n' "$@"; printf '%s\\n' "\${APPDIR-unset}" "$PATH"; } > '${output}'\n`
     )
     chmodSync(appImage, 0o755)
-    simulate('linux', execPath, { APPIMAGE: appImage, ...env })
+    simulate('linux', `${MOUNT}/orca-ide`, {
+      APPIMAGE: appImage,
+      APPDIR: MOUNT,
+      PATH: `${MOUNT}/usr/bin:/usr/bin:/bin`
+    })
 
-    expect(appImageAwareRelaunch({ args: ['--flag', '/home/u/my repo'] })).toBe(true)
+    const args = ['--flag', '/home/u/my repo', `$(touch ${scratch}/injected) "q" *;`]
+    expect(appImageAwareRelaunch({ args })).toBe(true)
     expect(relaunch).not.toHaveBeenCalled()
+    const [helper] = spawned
+    // ast-grep-ignore: test-no-real-time-wait -- proving the AppImage has not run yet needs a bounded real-time window
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(existsSync(output)).toBe(false)
-    return spawned[0]!
-  }
-
-  it('runs a FUSE-mounted AppImage file with the original args and a clean env only after this process exits', async () => {
-    const helper = await startRelaunch(
-      { APPDIR: MOUNT, PATH: `${MOUNT}/usr/bin:/usr/bin:/bin` },
-      `${MOUNT}/orca-ide`
-    )
 
     // Closing stdin stands in for this process exiting.
-    helper.stdin!.end()
-    await once(helper, 'exit')
+    helper!.stdin!.end()
+    await once(helper!, 'exit')
     expect(readFileSync(output, 'utf8').split('\n')).toEqual([
-      '--flag',
-      '/home/u/my repo',
+      ...args,
       'unset',
       '/usr/bin:/bin',
       ''
     ])
-  })
-
-  it('re-extracts an extract-and-run AppImage only after the old runtime removed its dir', async () => {
-    const extracted = join(scratch, 'appimage_extracted_abc')
-    mkdirSync(extracted)
-    const helper = await startRelaunch(
-      { APPDIR: extracted, PATH: '/usr/bin:/bin' },
-      join(extracted, 'orca-ide')
-    )
-
-    helper.stdin!.end()
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(existsSync(output)).toBe(false)
-
-    rmSync(extracted, { recursive: true })
-    await once(helper, 'exit')
-    expect(readFileSync(output, 'utf8').split('\n')).toEqual([
-      '--appimage-extract-and-run',
-      '--flag',
-      '/home/u/my repo',
-      'unset',
-      '/usr/bin:/bin',
-      ''
-    ])
+    expect(existsSync(join(scratch, 'injected'))).toBe(false)
   })
 })

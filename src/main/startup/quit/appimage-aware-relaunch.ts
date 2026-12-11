@@ -4,22 +4,18 @@ import { appImageEphemeralRootOf } from '../../../shared/desktop-distribution/ap
 import { envWithoutAppImageRuntime } from '../../pty/shell-startup/appimage-terminal-env'
 
 // stdin reaches EOF only once this process has exited and released the single-instance lock.
-// Then wait up to 30 s for the old runtime to delete the extract dir ($1) the new run reuses.
-const EXEC_AFTER_PARENT_EXIT =
-  'read -r _; d=$1; shift; n=0; while [ -n "$d" ] && [ -e "$d" ] && [ "$n" -lt 300 ]; do sleep 0.1; n=$((n+1)); done; exec "$@" </dev/null'
+const EXEC_AFTER_PARENT_EXIT = 'read -r _; exec "$@" </dev/null'
 
-type AppImageRelaunch = { file: string; awaitRemoved: string; runtimeArgs: string[] }
-
-/** app.relaunch, except an AppImage relaunches through its file. Returns false when nothing was scheduled. */
+/** app.relaunch, except a FUSE-mounted AppImage relaunches through its file. Returns false when nothing was scheduled. */
 export function appImageAwareRelaunch(options?: Electron.RelaunchOptions): boolean {
-  const appImage = options?.execPath ? undefined : runningAppImage()
-  if (!appImage) {
+  const appImagePath = options?.execPath ? undefined : mountedAppImagePath()
+  if (!appImagePath) {
     // Typed void, but Electron returns false when it cannot start the relauncher.
     const registered: unknown = app.relaunch(options)
     return registered !== false
   }
-  // Electron's relauncher would run the binary in this mount or extract dir after it is torn down,
-  // and its helper sets NO_NEW_PRIVS, so even the AppImage file could not mount again through setuid fusermount.
+  // Electron's relauncher would run the binary in this mount after the mount is torn down, and its
+  // helper sets NO_NEW_PRIVS, so even the AppImage file could not mount again through setuid fusermount.
   try {
     const helper = spawnProcess({
       program: '/bin/sh',
@@ -27,9 +23,7 @@ export function appImageAwareRelaunch(options?: Electron.RelaunchOptions): boole
         '-c',
         EXEC_AFTER_PARENT_EXIT,
         'orca-relaunch',
-        appImage.awaitRemoved,
-        appImage.file,
-        ...appImage.runtimeArgs,
+        appImagePath,
         ...(options?.args ?? process.argv.slice(1))
       ],
       detached: true,
@@ -45,19 +39,10 @@ export function appImageAwareRelaunch(options?: Electron.RelaunchOptions): boole
   }
 }
 
-function runningAppImage(): AppImageRelaunch | undefined {
-  const root = process.platform === 'linux' ? appImageEphemeralRootOf(process.execPath) : null
-  const file = process.env.APPIMAGE
-  if (!root || !file) {
-    return undefined
-  }
-  if (root.kind === 'mount') {
-    return { file, awaitRemoved: '', runtimeArgs: [] }
-  }
-  // The runtime strips this flag from our argv; the same file re-extracts into this same dir.
-  return {
-    file,
-    awaitRemoved: process.env.NO_CLEANUP === undefined ? root.path : '',
-    runtimeArgs: ['--appimage-extract-and-run']
-  }
+// Extract-and-run stays on app.relaunch: a second run of the file would share the old run's
+// extraction directory, which the old runtime deletes once this process exits.
+function mountedAppImagePath(): string | undefined {
+  return process.platform === 'linux' && appImageEphemeralRootOf(process.execPath)?.kind === 'mount'
+    ? process.env.APPIMAGE || undefined
+    : undefined
 }
