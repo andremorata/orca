@@ -54,7 +54,8 @@ function buildWslLauncherEnv(explicitEnv: NodeJS.ProcessEnv | undefined): NodeJS
 
 /** The executable a native spawn of `input.binary` would run, found off the main thread; null when
  *  there is none. Pass it as `binary`, so the spawn skips its synchronous PATH walk. Keep the
- *  lookup options in step with spawnWindowsAgent and spawnSupervisedAgent. */
+ *  lookup options in step with spawnWindowsAgent and spawnSupervisedAgent; Windows also accepts
+ *  Store aliases, which process-host's PATH walk launches when the sync resolver misses. */
 export async function findSourceControlAgentBinary(
   input: Pick<SourceControlAgentSpawnInput, 'binary' | 'cwd' | 'env' | 'useCwdForNative'>
 ): Promise<string | null> {
@@ -62,7 +63,7 @@ export async function findSourceControlAgentBinary(
   const found = await resolveGuestNativeProgramAsync(
     input.binary,
     process.platform === 'win32'
-      ? { pathEnv: env.PATH ?? env.Path ?? null, skipWindowsAppExecutionAliases: true }
+      ? { pathEnv: env.PATH ?? env.Path ?? null }
       : {
           pathEnv: pathEnvRelativeTo(
             env.PATH,
