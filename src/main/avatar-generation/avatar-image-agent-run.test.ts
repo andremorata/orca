@@ -16,6 +16,7 @@ type FakeRunAction = (ctx: {
 let nextRunAction: FakeRunAction | null = null
 
 vi.mock('../text-generation/execution/source-control-agent-launch', () => ({
+  findSourceControlAgentBinary: async (input: { binary: string }) => `/bin/${input.binary}`,
   spawnSourceControlAgent: (input: { cwd: string; env?: NodeJS.ProcessEnv }) => {
     const stdout = Object.assign(new EventEmitter(), { setEncoding: () => {} })
     const stderr = Object.assign(new EventEmitter(), { setEncoding: () => {} })

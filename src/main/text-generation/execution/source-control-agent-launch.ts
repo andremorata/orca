@@ -3,7 +3,8 @@ import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import { spawnProcess } from '@orca/process-host'
 import {
   withCliRuntimeOnPath,
-  resolveCliCommand
+  resolveCliCommand,
+  pathEnvRelativeTo
 } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { ORCA_AGENT_HOOKS_DISABLED_ENV } from '../../../shared/agent-hook-listener/transport/agent-hook-suppression-env'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
@@ -11,6 +12,7 @@ import { wslAwareSpawn } from '../../git/command-runner/host-routing/wsl-aware-s
 import { AGENT_PANE_HOOK_ENV_KEYS } from '../../ipc/pty/host-env/spawn-env-keys'
 import { processEnvWithoutAgentSession } from '../../../shared/agent-launch/startup/parent-agent-session-env'
 import { spawnSupervisedAgent } from './source-control-supervised-agent-spawn'
+import { resolveGuestNativeProgramAsync } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import type {
   SourceControlAgentSpawnInput,
   SpawnedSourceControlAgentProcess,
@@ -48,6 +50,28 @@ function buildWslLauncherEnv(explicitEnv: NodeJS.ProcessEnv | undefined): NodeJS
     }
   }
   return env
+}
+
+/** The executable a native spawn of `input.binary` would run, found off the main thread; null when
+ *  there is none. Pass it as `binary`, so the spawn skips its synchronous PATH walk. Keep the
+ *  lookup options in step with spawnWindowsAgent and spawnSupervisedAgent. */
+export async function findSourceControlAgentBinary(
+  input: Pick<SourceControlAgentSpawnInput, 'binary' | 'cwd' | 'env' | 'useCwdForNative'>
+): Promise<string | null> {
+  const env = input.env ?? processEnvWithoutAgentSession()
+  const found = await resolveGuestNativeProgramAsync(
+    input.binary,
+    process.platform === 'win32'
+      ? { pathEnv: env.PATH ?? env.Path ?? null, skipWindowsAppExecutionAliases: true }
+      : {
+          pathEnv: pathEnvRelativeTo(
+            env.PATH,
+            (input.useCwdForNative ? input.cwd : undefined) ?? process.cwd()
+          ),
+          homePath: env.HOME
+        }
+  )
+  return found !== null && isAbsolute(found) ? found : null
 }
 
 export const spawnSourceControlAgent: SpawnSourceControlAgent = (input) => {
